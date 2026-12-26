@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Order {{ conv.awb }} — Delivery Chat{% endblock %}
+{% block head %}
+<style>
+  body { background: #d6dcd8; }
+  .phone-shell {
+    max-width: 440px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--wa-bg);
+    box-shadow: 0 0 24px rgba(0,0,0,0.14);
+  }
+  .chat-header {
+    background: #075e54;
+    color: #fff;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .chat-title { font-weight: 700; font-size: 15px; }
+  .chat-subtitle { font-size: 12px; opacity: 0.85; }
+  .chat-scroll {
+    flex: 1;
+    padding: 14px 12px;
+    overflow-y: auto;
+  }
+  .quick-chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 6px 10px 0;
+    background: #f0f2f5;
+  }
+  .chip {
+    border: 1px solid #cfd8dc;
+    background: #fff;
+    color: #075e54;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .chip:hover { background: #e8f5e9; }
+  .chat-composer {
+    display: flex;
+    gap: 8px;
+    padding: 8px 10px 12px;
+    background: #f0f2f5;
+    border-top: 1px solid #dfe4ea;
+    position: sticky;
+    bottom: 0;
+  }
+  .chat-composer input[type="text"] {
+    flex: 1;
+    border-radius: 999px;
+    padding: 10px 14px;
+  }
+  .chat-composer button {
+    border-radius: 999px;
+    padding: 0 18px;
+  }
+</style>
+{% endblock %}
+{% block body %}
+<div class="phone-shell">
+  <div class="chat-header">
+    <div>
+      <div class="chat-title">{{ brand_name }} Support</div>
+      <div class="chat-subtitle">Order {{ conv.awb }} · {{ shipment.customer_name }}</div>
+    </div>
+    <span class="badge" style="background: rgba(255,255,255,0.2); color: #fff;">{{ conv.state }}</span>
+  </div>
+
+  <div id="chat-messages"
+       class="chat-scroll"
+       hx-get="/c/{{ token }}/messages"
+       hx-trigger="every 3s"
+       hx-swap="innerHTML">
+    {% include "partials/chat_messages.html" %}
+  </div>
+
+  <div class="quick-chips">
+    <button type="button" class="chip" onclick="sendChip('1')">1 Reschedule</button>
+    <button type="button" class="chip" onclick="sendChip('tomorrow evening')">Tomorrow evening</button>
+    <button type="button" class="chip" onclick="sendChip('YES')">YES</button>
+    <button type="button" class="chip" onclick="sendChip('STOP')">STOP</button>
+  </div>
+
+  <form class="chat-composer"
+        hx-post="/c/{{ token }}/messages"
+        hx-target="#chat-messages"
+        hx-swap="innerHTML"
+        hx-on::after-request="if(event.detail.successful){ this.reset(); scrollChatBottom(); }">
+    <input type="text" id="chat-input" name="text" placeholder="Type a message..." required autocomplete="off" />
+    <button type="submit" class="btn">Send</button>
+  </form>
+</div>
+
+<script>
+  function scrollChatBottom() {
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+  }
+  function sendChip(val) {
+    const input = document.getElementById("chat-input");
+    if (input) {
+      input.value = val;
+      input.focus();
+    }
+  }
+  document.addEventListener("DOMContentLoaded", scrollChatBottom);
+  document.body.addEventListener("htmx:afterSwap", function(evt) {
+    if (evt.detail.target && evt.detail.target.id === "chat-messages") {
+      scrollChatBottom();
+    }
+  });
+</script>
+{% endblock %}

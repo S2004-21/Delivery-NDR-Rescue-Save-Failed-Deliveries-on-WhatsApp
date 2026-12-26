@@ -1,0 +1,15 @@
+<div class="bubble-list">
+  {% for msg in messages %}
+    <div class="bubble-row {{ msg.direction }}">
+      <div class="bubble {{ msg.direction }} {% if msg.sender == 'human' %}human{% endif %}">
+        {{ msg.body }}
+        <div class="bubble-meta">
+          {% if msg.sender == 'human' %}Agent · {% elif msg.sender == 'agent' %}Bot · {% endif %}
+          {{ msg.created_at.strftime('%H:%M') if msg.created_at else '' }}
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <p class="muted" style="text-align:center;">No messages yet.</p>
+  {% endfor %}
+</div>

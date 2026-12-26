@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Ops Console — {{ brand_name }}{% endblock %}
+{% block body %}
+<div class="topbar">
+  <span class="topbar-brand">{{ brand_name }} · NDR Rescue Ops Console</span>
+  <div style="display:flex; align-items:center; gap:12px;">
+    <a href="/console">Dashboard</a>
+    <form method="post" action="/console/logout" style="margin:0;">
+      <button type="submit" class="btn btn-secondary btn-sm">Logout</button>
+    </form>
+  </div>
+</div>
+
+<div class="container">
+  {% if notice %}
+    <div class="notice">{{ notice }}</div>
+  {% endif %}
+
+  <div class="grid-metrics">
+    <div class="metric-card">
+      <div class="metric-label">Contact Rate</div>
+      <div class="metric-value">{{ metrics.contact_rate }}%</div>
+      <div class="metric-sub">{{ metrics.contacted_count }} / {{ metrics.total_messaged }} messaged</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Resolution Rate</div>
+      <div class="metric-value">{{ metrics.resolution_rate }}%</div>
+      <div class="metric-sub">{{ metrics.resolved_count }} / {{ metrics.total_messaged }} messaged</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Rescued %</div>
+      <div class="metric-value">{{ metrics.rescued_rate }}%</div>
+      <div class="metric-sub">{{ metrics.rescued_count }} reattempt/address/prepaid</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Median Time to Resolve</div>
+      <div class="metric-value">
+        {% if metrics.median_minutes_to_resolve is not none %}{{ metrics.median_minutes_to_resolve }}m{% else %}—{% endif %}
+      </div>
+      <div class="metric-sub">From first outbound message</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Needs Human</div>
+      <div class="metric-value" style="color: {% if metrics.needs_human_count > 0 %}var(--danger){% else %}var(--text){% endif %};">
+        {{ metrics.needs_human_count }}
+      </div>
+      <div class="metric-sub">{{ metrics.total_conversations }} total chats</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:12px;">
+      <form method="post" action="/console/ndr/test" style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <div>
+          <div class="muted" style="font-size:11px; margin-bottom:2px;">Reason</div>
+          <select name="reason_code">
+            <option value="unreachable">unreachable</option>
+            <option value="wrong_address">wrong_address</option>
+            <option value="refused">refused</option>
+            <option value="not_ordered">not_ordered</option>
+          </select>
+        </div>
+        <div>
+          <div class="muted" style="font-size:11px; margin-bottom:2px;">Language</div>
+          <select name="language">
+            <option value="en">en</option>
+            <option value="hi">hi</option>
+            <option value="hinglish">hinglish</option>
+            <option value="ta">ta</option>
+          </select>
+        </div>
+        <div>
+          <div class="muted" style="font-size:11px; margin-bottom:2px;">Customer name</div>
+          <input type="text" name="customer_name" value="Demo Customer" style="width:150px;" />
+        </div>
+        <button type="submit" class="btn">Create test NDR</button>
+      </form>
+
+      <form method="post" action="/console/sync" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <button type="submit" class="btn btn-secondary" {% if not has_tms_key %}title="Set TMS_API_KEY to poll live sandbox"{% endif %}>
+          Sync open NDRs
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <form method="get" action="/console" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; align-items:center;">
+      <select name="status">
+        <option value="">All statuses</option>
+        {% for s in ['NEW','AWAITING_REPLY','COLLECTING','AWAITING_CONFIRM','WRITING','RESOLVED','HUMAN','OPTED_OUT','CLOSED'] %}
+          <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+      <select name="reason">
+        <option value="">All reasons</option>
+        {% for r in ['unreachable','wrong_address','refused','not_ordered','general'] %}
+          <option value="{{ r }}" {% if filters.reason == r %}selected{% endif %}>{{ r }}</option>
+        {% endfor %}
+      </select>
+      <select name="language">
+        <option value="">All languages</option>
+        {% for l in ['en','hi','hinglish','ta'] %}
+          <option value="{{ l }}" {% if filters.language == l %}selected{% endif %}>{{ l }}</option>
+        {% endfor %}
+      </select>
+      <label style="display:flex; align-items:center; gap:4px; font-size:13px;">
+        <input type="checkbox" name="needs_human" value="1" {% if filters.needs_human == '1' %}checked{% endif %} />
+        Needs human
+      </label>
+      <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+      <a href="/console" class="muted" style="margin-left:4px;">Reset</a>
+    </form>
+
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>AWB</th>
+            <th>Customer</th>
+            <th>Reason</th>
+            <th>Lang</th>
+            <th>State</th>
+            <th>Outcome</th>
+            <th>Updated</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+            <tr>
+              <td><a href="/console/conversations/{{ item.conv.id }}"><strong>{{ item.conv.awb }}</strong></a></td>
+              <td>{{ item.shipment.customer_name }}</td>
+              <td>{{ item.conv.reason_flow }}<div class="muted" style="font-size:11px;">{{ item.shipment.reason_code }}</div></td>
+              <td>{{ item.conv.language }}</td>
+              <td>
+                <span class="badge badge-{{ item.conv.state }}">{{ item.conv.state }}</span>
+                {% if item.conv.human_takeover %}<div class="muted" style="font-size:11px; color:var(--danger);">Taken over</div>{% endif %}
+                {% if item.conv.needs_human_reason %}<div class="muted" style="font-size:11px;">{{ item.conv.needs_human_reason }}</div>{% endif %}
+              </td>
+              <td>{{ item.conv.confirmed_outcome or '—' }}</td>
+              <td class="muted">{{ item.conv.updated_at.strftime('%d %b %H:%M') if item.conv.updated_at else '' }}</td>
+              <td style="white-space:nowrap;">
+                <a class="btn btn-secondary btn-sm" href="/console/conversations/{{ item.conv.id }}">Inspect</a>
+                <a class="btn btn-sm" href="{{ item.chat_url }}" target="_blank" rel="noopener">Open chat</a>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="8" class="muted" style="text-align:center; padding:24px;">No NDR conversations yet. Click <strong>Create test NDR</strong> to try it!</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
