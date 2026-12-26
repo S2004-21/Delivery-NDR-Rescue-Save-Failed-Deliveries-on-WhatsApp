@@ -62,6 +62,41 @@ curl -s -X POST http://localhost:8000/api/eval/conversations/<ID>/messages \
 3. Set `DATABASE_URL` with the `postgresql+psycopg://` prefix, plus `TMS_API_KEY`, `CONSOLE_PASSWORD`, `APP_SECRET`, and optionally `ANTHROPIC_API_KEY`.
 4. `/health` never touches the database, and the reminder scheduler caches `next_due_at` in memory so Neon can sleep when idle.
 
+## Test Logins & Live Demo
+
+- **Ops Console:** `/console` (sign in with `CONSOLE_PASSWORD`; default in `.env.example` is `change-me` — update it in Render **Environment** and note your chosen demo password in the submission form).
+- **Customer Chat:** No login required; click **Create test NDR** inside `/console` and then **Open chat** (`/c/{signed_token}`).
+- **Health Check:** `/health` (returns `{"status":"ok"}` without querying the database).
+- **API Docs (Swagger):** `/docs`.
+
+## Feature Status
+
+| Feature | Status | Notes |
+|---|---|---|
+| FastAPI + Jinja2/HTMX + SQLAlchemy service | Done | Runs on SQLite locally or Neon/Postgres in production |
+| Async TMS client with rate limit (25 req/min), retry (429/5xx/timeout), pagination | Done | Tested with `respx` mocks (`tests/test_tms_client.py`) |
+| Idempotent outbox + lost-response reconciliation | Done | SHA-256 `Idempotency-Key`; unknown results escalate to `HUMAN` |
+| Multilingual agent (`en`, `hi`, `hinglish`, `ta`) with fixed templates | Done | Rules-first + optional Anthropic intent extractor |
+| IST date validation (`+3` days, rejects past & Sundays incl. 27 Dec 2026) | Done | Tested in `tests/test_agent.py` & `tests/test_api.py` |
+| Local free-text address parser & pincode serviceability check | Done | Addresses never sent to the LLM |
+| Safety: opt-out (`STOP`/HI/TA), abuse closes w/o RTO, PII masking, log redaction | Done | Tested in `tests/test_safety.py` |
+| Eval hooks (`/api/eval/conversations`, `/api/eval/conversations/{id}/messages`) | Done | Gated by `ENABLE_EVAL_HOOKS=true`; keys encrypted at rest |
+| Customer chat (`/c/{token}`) & password-protected ops console (`/console`) | Done | Jinja autoescape, CSRF tokens, takeover/reply/release, metrics |
+| Single-send reminder scheduler with in-memory `next_due_at` | Done | Cancels on reply or opt-out |
+| Optional webhook endpoint (`POST /webhooks/tms`) | Done | Polling remains primary |
+| Eval harness (`python -m evals.run`) & brand YAML config (`brands/default.yaml`) | Done | Smoke-tested on `tests/fixtures/sample_eval.jsonl` |
+| Live Neon Postgres + `TMS_API_KEY` + `ANTHROPIC_API_KEY` | Pending config | App boots on SQLite/rules without them; configure env vars for full live persistence & TMS write-back |
+| Pilot pack dataset evaluation & live `Idempotency-Key` check | Pending input | Pilot zip not yet supplied; live sandbox key needed |
+
+## AI Usage Log
+
+- **Where AI helped:** Scaffolding the FastAPI app layout, SQLAlchemy models, async TMS client/outbox, multilingual reply templates, HTMX templates, pytest suite, and troubleshooting the Render `DATABASE_URL` startup error.
+- **Where it was verified/fixed by hand:**
+  - Caught and fixed a regex bug where bare `\bam\b` matched `"I am Priya"` as a morning slot (`app/agent/dates.py`).
+  - Caught a real date-dependent test where running on Saturday 26 Dec 2026 caused `"kal"` (Sunday 27 Dec) to be rejected by the Sunday rule; pinned test dates and added an explicit Sunday-rejection test (`tests/test_api.py`).
+  - Added `DATABASE_URL` sanitization and a secret-free `ArgumentError` diagnostic after diagnosing Render deploy failure `dep-dcnsvl6q1p3s73bht3i0` (`app/config.py`, `app/db.py`).
+  - Verified with `ruff check .`, `pytest -q` (39 passing), `evals/run.py`, and a secret scan across git history.
+
 ## Known Limits & Unresolved Items
 
 - The pilot pack zip (`*dellivery_pack*.zip`) has not been supplied yet, so reason-code mappings and eval fixtures are based on the implementation plan and should be verified against the real dataset once available.

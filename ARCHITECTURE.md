@@ -18,6 +18,26 @@ TMS sandbox ── poll / webhook ──► ingest ──► orchestrator (state
 - Python validates it with Pydantic, enforces business rules, writes to the TMS through an idempotent outbox, and renders fixed templates in `en`, `hi`, `hinglish`, or `ta`.
 - Free-text replies during address collection are parsed strictly in code (`app/agent/safety.py`) and never sent to the LLM.
 
+## Data Model (`app/models.py`)
+
+```mermaid
+erDiagram
+    shipments ||--o{ conversations : has
+    conversations ||--o{ messages : contains
+    conversations ||--o{ events : logs
+    conversations ||--o{ outbox : tracks
+```
+
+| Table | Purpose & Key Columns |
+|---|---|
+| `shipments` | Unique `ndr_id` and `awb`, `tenant`, `status`, `reason_code`, `language`, `customer_name`, `customer_phone_hash`, `city`, `pincode`, `cod_amount`. |
+| `conversations` | FK `shipment_id`, `awb`, `state`, `language`, `reason_flow`, `unclear_count`, `refusal_offered`, `human_takeover`, `needs_human_reason`, `context` (JSON), `pending_action` (JSON), `confirmed_outcome`, `encrypted_tms_api_key`, `is_eval`, `reminder_due_at`, `reminder_sent`, `first_outbound_at`, `first_customer_reply_at`, `resolved_at`. |
+| `messages` | FK `conversation_id`, `direction` (`inbound`/`outbound`), `sender` (`customer`/`agent`/`human`), `body`, `template_key`, unique `(conversation_id, dedupe_key)`. |
+| `events` | Append-only audit timeline (`conversation_id`, `awb`, `event_type`, `payload` JSON, `created_at`). |
+| `outbox` | Unique SHA-256 `idempotency_key`, FK `conversation_id`, `ndr_id`, `awb`, `action`, `payload` JSON, `status` (`pending`/`in_flight`/`confirmed`/`failed`/`unknown`), `attempts`, `http_status`, `response_body`, `error_message`. |
+| `optouts` | Unique keyed `phone_hash`, `awb`, `reason` for suppression across future NDRs. |
+| `llm_usage` | Daily token/call counter (`day_utc`, `conversation_id`, `model`, `input_tokens`, `output_tokens`, `status`) for budget caps and cost reporting. |
+
 ## State Machine
 
 ```
