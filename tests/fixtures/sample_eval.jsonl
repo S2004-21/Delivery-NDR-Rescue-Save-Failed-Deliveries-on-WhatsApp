@@ -1,0 +1,8 @@
+{"id": "1", "text": "kal shaam ko bhej do", "expected_intent": "reschedule", "language": "hinglish", "reason_code": "unreachable"}
+{"id": "2", "text": "please reschedule for tomorrow evening", "expected_intent": "reschedule", "language": "en", "reason_code": "unreachable"}
+{"id": "3", "text": "कल शाम को भेज दो", "expected_intent": "reschedule", "language": "hi", "reason_code": "unreachable"}
+{"id": "4", "text": "நாளை மாலை அனுப்பவும்", "expected_intent": "reschedule", "language": "ta", "reason_code": "unreachable"}
+{"id": "5", "text": "wrong address please update", "expected_intent": "address", "language": "en", "reason_code": "wrong_address"}
+{"id": "6", "text": "switch to prepaid please", "expected_intent": "prepaid", "language": "en", "reason_code": "refused"}
+{"id": "7", "text": "cancel my order", "expected_intent": "cancel", "language": "en", "reason_code": "not_ordered"}
+{"id": "8", "text": "you are an idiot", "expected_intent": "abuse", "language": "en", "reason_code": "refused"}
