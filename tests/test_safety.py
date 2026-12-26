@@ -8,6 +8,7 @@ import pytest
 from app.agent.machine import ConversationSnapshot, process_customer_message
 from app.agent.safety import mask_pii
 from app.brand import BrandConfig
+from app.config import Settings
 from app.crypto import decrypt_secret, encrypt_secret
 from app.logging_utils import RedactingFilter, redact_sensitive
 from app.models import ConversationState
@@ -118,3 +119,27 @@ def test_encrypt_secret_bound_to_conversation_aad():
     assert decrypt_secret(token, "app-secret-1", aad="conv-1") == "tms-live-secret-xyz"
     with pytest.raises(ValueError):
         decrypt_secret(token, "app-secret-1", aad="conv-2")
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("", "sqlite:///./ndr_rescue.db"),
+        ("   ", "sqlite:///./ndr_rescue.db"),
+        (
+            "psql 'postgresql://user:pass@ep-demo.neon.tech/neondb?sslmode=require'",
+            "postgresql+psycopg://user:pass@ep-demo.neon.tech/neondb?sslmode=require",
+        ),
+        (
+            '"postgres://user:pass@ep-demo.neon.tech/neondb"',
+            "postgresql+psycopg://user:pass@ep-demo.neon.tech/neondb",
+        ),
+        (
+            "DATABASE_URL=postgresql://user:pass@ep-demo.neon.tech/neondb",
+            "postgresql+psycopg://user:pass@ep-demo.neon.tech/neondb",
+        ),
+    ],
+)
+def test_database_url_normalization(raw, expected):
+    cfg = Settings(database_url=raw, _env_file=None)
+    assert cfg.database_url == expected

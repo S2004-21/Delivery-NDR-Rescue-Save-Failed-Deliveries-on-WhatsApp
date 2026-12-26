@@ -4,6 +4,7 @@ from collections.abc import Generator
 from typing import Any
 
 from sqlalchemy import create_engine, event
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
@@ -17,7 +18,14 @@ def _make_engine(database_url: str):
     kwargs: dict[str, Any] = {"future": True, "pool_pre_ping": True}
     if database_url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
-    engine = create_engine(database_url, **kwargs)
+    try:
+        engine = create_engine(database_url, **kwargs)
+    except ArgumentError as exc:
+        scheme_hint = database_url.split("://", 1)[0] if "://" in database_url else "missing-scheme"
+        raise RuntimeError(
+            f"Invalid DATABASE_URL (length={len(database_url)}, scheme={scheme_hint!r}). "
+            "Expected postgresql://... (from Neon) or sqlite:///... — or leave DATABASE_URL unset/empty."
+        ) from exc
     if database_url.startswith("sqlite"):
 
         @event.listens_for(engine, "connect")

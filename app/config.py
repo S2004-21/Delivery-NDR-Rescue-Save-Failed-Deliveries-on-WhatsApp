@@ -42,11 +42,20 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
-        if value.startswith("postgres://"):
-            return "postgresql+psycopg://" + value[len("postgres://") :]
-        if value.startswith("postgresql://") and "+psycopg" not in value:
-            return "postgresql+psycopg://" + value[len("postgresql://") :]
-        return value
+        cleaned = (value or "").strip()
+        if cleaned.lower().startswith("database_url="):
+            cleaned = cleaned[len("database_url=") :].strip()
+        if cleaned.lower().startswith("psql "):
+            cleaned = cleaned[5:].strip()
+        if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in {"'", '"'}:
+            cleaned = cleaned[1:-1].strip()
+        if not cleaned:
+            return "sqlite:///./ndr_rescue.db"
+        if cleaned.startswith("postgres://"):
+            return "postgresql+psycopg://" + cleaned[len("postgres://") :]
+        if cleaned.startswith("postgresql://") and "+psycopg" not in cleaned:
+            return "postgresql+psycopg://" + cleaned[len("postgresql://") :]
+        return cleaned
 
     @property
     def brand_path(self) -> Path:
