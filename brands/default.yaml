@@ -1,0 +1,16 @@
+tone: polite
+brand_name: "Dellivery"
+languages:
+  - en
+  - hi
+  - hinglish
+  - ta
+allowed_actions:
+  - reattempt
+  - address
+  - prepaid
+  - rto
+max_unclear_before_human: 2
+max_reattempt_days_ahead: 3
+disallow_sunday: true
+reminder_after_seconds: 3600

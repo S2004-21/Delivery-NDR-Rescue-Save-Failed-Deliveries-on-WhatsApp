@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: ndr-rescue
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Set to Neon Postgres connection string with postgresql+psycopg:// prefix
+      - key: TMS_BASE_URL
+        value: https://d2fx6o52qv8n2b.cloudfront.net
+      - key: TMS_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: claude-haiku-4-5
+      - key: ENABLE_EVAL_HOOKS
+        value: "true"
+      - key: CONSOLE_PASSWORD
+        sync: false
+      - key: APP_SECRET
+        generateValue: true
+      - key: REMINDER_AFTER_SECONDS
+        value: "3600"
+      - key: POLL_INTERVAL_SECONDS
+        value: "300"
+      - key: ENABLE_BACKGROUND_LOOPS
+        value: "true"
+      - key: BRAND_CONFIG_PATH
+        value: brands/default.yaml
